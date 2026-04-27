@@ -1,0 +1,11 @@
+[project]
+name = "mcp-playground"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "gitpython>=3.1.47",
+    "mcp[cli]>=1.27.0",
+    "requests>=2.33.1",
+]
