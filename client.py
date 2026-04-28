@@ -89,6 +89,8 @@ def summarize_tool_result(tool_name: str, result: dict) -> str:
         return f"{result.get('file_count', 0)} files"
     if tool_name == "blame_file":
         return f"{len(result.get('lines', []))} blamed lines"
+    if tool_name == "execute_cli_tool":
+        return f"exit {result.get('returncode')}"
     return "ok"
 
 

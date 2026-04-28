@@ -1,13 +1,17 @@
 import json
 
 from call_llm import LLMAPIError, call_llm_api
+from cli_tools import CLI_TOOLS
 
 PROJECT_PURPOSE = (
-    "This project is a Git diff explainer. The user provides a local repo path "
-    "and two Git refs such as branches, commit IDs, or tags. The agent uses "
-    "read-only MCP tools to inspect commits, changed files, structured diffs, "
-    "symbol definitions, references, and source context, then explains the "
-    "difference in plain English in a casual, simple way."
+    "This project is a capability-aware Git and source-code explainer. The "
+    "LLM's first task is to inspect the available MCP tools, read each tool's "
+    "one-line description and input schema, and decide whether the user's "
+    "request can be completed with those read-only capabilities. If it can, "
+    "the LLM should choose the smallest useful sequence of tools to inspect "
+    "repositories, commits, diffs, files, symbols, or text matches, then write "
+    "a plain-English Markdown explanation. If it cannot, the LLM should say "
+    "which missing input or missing capability blocks the request."
 )
 
 
@@ -69,20 +73,21 @@ def choose_action(
 ) -> dict:
     """Ask the LLM to choose the next MCP tool or finish."""
     prompt = (
-        "You are the controller for a read-only Git diff explainer agent. "
-        "The user will usually provide a repo path and two refs. Use the MCP "
-        "tools to gather enough evidence to explain what changed and why it "
-        "matters. If the user gives a repo path and two refs, your first tool "
-        "call should be compare_branches with base_branch as the older/source "
-        "ref and head_branch as the newer/target ref. Treat phrases like "
-        "'latest commit' as HEAD. Prefer this flow: repository overview or "
-        "branch listing if refs/repo are unclear; compare_branches for the summary; "
-        "get_structured_diff for important files; inspect_symbol or "
-        "get_file_context when a changed function/class needs explanation. "
-        "Do not write the final answer from compare_branches alone unless the "
-        "diff is empty or tiny; inspect at least one structured diff so the "
-        "answer can say what exactly happened. Keep tool calls focused and "
-        "bounded.\n\n"
+        "You are the controller for a read-only MCP agent. First inspect the "
+        "available tools, their one-line descriptions, and their input schemas. "
+        "Decide whether the user prompt can be done with the available tools. "
+        "If not, return a final answer naming the exact missing input or "
+        "missing capability. If yes, choose the smallest useful next tool call. "
+        "For Git diff prompts with a repo path and two refs, call "
+        "compare_branches first, using the older/source ref as base_branch and "
+        "the newer/target ref as head_branch; treat 'latest commit' as HEAD. "
+        "For broad non-empty diffs, inspect at least one get_structured_diff "
+        "before finalizing so the response can say what exactly happened. "
+        "Use source-search tools when a changed function, class, or text match "
+        "needs explanation. If you need one of the listed CLI tools, call the "
+        "execute_cli_tool MCP tool with repo_path, tool_name, and args. Follow "
+        "the CLI tool's execution_example exactly: args must be a JSON array of "
+        "tokens, not one shell command string.\n\n"
         "Return only JSON. To call a tool, use: "
         '{"action":"tool","name":"tool_name","arguments":{}}. '
         "When you have enough context, use: "
@@ -95,6 +100,7 @@ def choose_action(
         f"Project purpose: {PROJECT_PURPOSE}\n"
         f"User prompt: {user_prompt}\n"
         f"Available MCP tools: {json.dumps(tools)}\n"
+        f"Available CLI tools: {json.dumps(CLI_TOOLS)}\n"
         f"Tool observations so far: {json.dumps(observations)}"
     )
     text = generate_content_with_fallback(
